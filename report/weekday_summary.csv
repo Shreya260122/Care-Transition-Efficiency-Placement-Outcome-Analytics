@@ -1,0 +1,6 @@
+weekday,days,avg_transferred,median_transferred,avg_discharged,median_discharged,avg_transfer_eff,avg_discharge_eff
+Sunday,130,130.062,157.5,206.138,231.0,0.7,0.028
+Monday,145,123.731,155.0,157.559,174.0,0.661,0.022
+Tuesday,149,124.859,146.0,136.114,145.0,0.67,0.019
+Wednesday,147,131.673,160.0,166.014,174.0,0.692,0.023
+Thursday,147,133.415,155.0,205.687,213.0,0.733,0.028
