@@ -51,4 +51,23 @@ fig = px.line(
     title="Children in HHS care over time",
     labels={"date": "Date", "in_hhs": "Children in HHS care"},
 )
-st.plotly_chart(fig) 
+st.plotly_chart(fig)  
+# ---- Inflow vs outflow (7 reporting-day averages) ----
+f = f.copy()
+f["apprehended_7"] = f["apprehended"].rolling(7).mean()
+f["discharged_7"] = f["discharged"].rolling(7).mean()
+
+fig2 = px.line(
+    f,
+    x="date",
+    y=["apprehended_7", "discharged_7"],
+    title="Arrivals vs discharges (7 reporting-day average)",
+    labels={"date": "Date", "value": "Children per reporting day", "variable": ""},
+)
+st.plotly_chart(fig2)
+
+st.caption(
+    "Discharges often exceed apprehensions while HHS care stays flat, so these "
+    "two lines alone do not explain changes in HHS care (see the reconciliation "
+    "notes in the report)."
+)
