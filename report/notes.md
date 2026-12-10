@@ -148,4 +148,4 @@ Month-by-month trends (monthly average discharges, efficiency and HHS care level
 - Charts: children in HHS care over time; arrivals vs discharges
   (7-reporting-day averages).
 - The page states that the data covers Sunday to Thursday reporting days
-  only.
+  only.  
