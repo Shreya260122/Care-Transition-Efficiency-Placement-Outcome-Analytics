@@ -314,4 +314,5 @@ The app opens in your browser at `http://localhost:8501`.
 B.Tech (AIML), Universal SkillTech University
 
 Project completed as part of the Unified Mentor program.
- 
+
+
