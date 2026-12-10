@@ -10,3 +10,142 @@
 - Columns renamed; date converted to datetime; "Children in HHS Care"
   converted from text to numeric.
 - No negative values, no duplicate dates, dates in order.
+
+
+## Day 3: Metrics, Reconciliation and HHS Build-up Periods
+
+**Data:** 720 reporting days (12 Jan 2023 to 21 Dec 2025). The file covers Sunday to Thursday only (Saturday absent, Friday has 2 rows), so all figures are per reporting day, not per calendar day, and rolling windows span 7 reporting days.
+
+### 1. Metrics created
+- Transfer efficiency = transferred ÷ in_cbp
+- Discharge effectiveness = discharged ÷ in_hhs
+- Throughput = discharged ÷ apprehended
+- Backlog = apprehended − discharged
+
+Formulas were verified by hand (19 Jun 2023: 11 ÷ 51 = 0.2157). Throughput was undefined on 2 days with zero apprehensions (15 Jul and 10 Aug 2025) and was left blank, not set to 0. Transfer efficiency can exceed 1 because in_cbp is a point-in-time count while transfers cover the whole day.
+
+### 2. Results
+
+| Metric | Mean | Median | Min | Max |
+|---|---|---|---|---|
+| Transfer efficiency | 0.69 | 0.70 | 0.00 | 2.30 |
+| Discharge effectiveness | 0.024 | 0.026 | 0.00 | 0.066 |
+| Throughput | 2.50 | 1.78 | 0.00 | 21.38 |
+| Backlog (children/day) | −79.9 | −48.5 | −447 | +121 |
+
+- Backlog was positive on 128 of 720 reporting days (about 18%).
+- Children in HHS care fell from 6,566 to 2,484 over the period.
+- Four reporting days had zero flow (zero transfers on 17 Mar, 9 Jul and 16 Jul 2025; zero discharges on 30 Nov 2025). They were kept as valid observations and the cause is unknown.
+
+### 3. Throughput spikes
+- **17 Jul 2025 (13.8):** In the 7-day window, 11 children were apprehended and 152 discharged. Daily discharges (10 to 39) were in line with the rest of July, so the spike reflects a very small number of apprehensions (0 to 3 per day), not an increase in discharges.
+- **6 to 7 Feb 2023 (about 11.4):** The window had 150 apprehended and 1,724 discharged. Discharges in Jan to Feb 2023 (median 231.5) were moderately above the overall median (181), and apprehensions were low relative to discharges (11 to 34 per day) before rising to 93 to 124 per day on 8 to 9 Feb, after which throughput fell. The spike reflects low arrivals more than unusually high discharges.
+- Short-window throughput is unreliable when arrivals are low, so discharges and the HHS care level are better indicators of system performance.
+
+### 4. Reconciliation checks
+- The daily change in HHS care correlates weakly with transferred − discharged (r = 0.33; 0.22 on consecutive days). The CBP equivalent is stronger (r = 0.60).
+- Totals do not reconcile: HHS −32,212 vs actual change −4,082; CBP −25,304 vs actual −35.
+- Discharges exceed apprehensions by about 57,500, while combined CBP and HHS custody fell by only about 4,100. The data cannot explain the difference.
+- Therefore HHS care level (in_hhs) is used as the main measure of HHS load, and throughput above 1 is not read as evidence of backlog clearing.
+
+### 5. HHS build-up periods
+Runs of 15+ reporting days where care exceeded its level 7 reporting days earlier. "Major" means a rise of 20% or more (an analytical choice).
+
+| Period | Rise | % | Size |
+|---|---|---|---|
+| 4 Jul to 31 Aug 2023 | 6,127 → 10,140 | 65.5 | Major |
+| 6 Nov to 21 Dec 2023 | 9,286 → 11,375 | 22.5 | Major |
+| 26 Nov to 26 Dec 2024 | 5,826 → 6,707 | 15.1 | Minor |
+| 27 Aug to 3 Nov 2025 | 1,988 → 2,269 | 14.1 | Minor |
+| 5 to 27 Sep 2023 | 10,142 → 11,017 | 8.6 | Minor |
+| Four others (2024 and 2025) | +183 to +365 | 6 to 9 | Minor |
+
+The largest build-ups were in 2023, and HHS care peaked near 11,400 in December 2023. Each major rise was followed by a fall. The 2025 rises were small in absolute terms (+183 to +281 children). Period dates are approximate and no causes are claimed.
+
+![HHS care with build-up periods shaded](figures/hhs_buildup_periods.png)
+
+### 6. Limitations
+Daily totals only (no individual case data), no Friday or Saturday data, flows that do not reconcile with custody counts, and analytical choices (20% threshold, 15-day minimum run).
+
+## Day 4: Day-of-Week Patterns
+
+**Objective:** Check whether transfers, discharges and efficiency differ by day of the week.
+
+**Data scope:** 720 reporting days (12 Jan 2023 to 21 Dec 2025). The file has no Saturday data and only 2 Friday rows (13 Sep 2024, 11 Apr 2025). Friday was excluded because 2 rows cannot represent a day, so the comparison covers **Sunday to Thursday only**. A weekday vs weekend comparison is not possible.
+
+**Method:** Rows were grouped by weekday and the mean and median of transfers, discharges, transfer efficiency and discharge effectiveness were calculated. The standard deviation, minimum and maximum of daily discharges were also checked.
+
+### Results
+
+| Weekday | Reporting days | Avg discharged | Median discharged | Std | Min | Max | Discharge effectiveness |
+|---|---|---|---|---|---|---|---|
+| Sunday | 130 | 206 | 231 | 147.5 | 0 | 493 | 0.028 |
+| Monday | 145 | 158 | 174 | 107.2 | 4 | 388 | 0.022 |
+| Tuesday | 149 | 136 | 145 | 94.6 | 6 | 332 | 0.019 |
+| Wednesday | 147 | 166 | 174 | 113.9 | 2 | 393 | 0.023 |
+| Thursday | 147 | 206 | 213 | 145.7 | 2 | 505 | 0.028 |
+
+![Weekday pattern](figures/weekday_pattern.png)
+
+### Findings
+- **Discharges differ by weekday.** Sunday and Thursday are highest (about 206 per day) and Tuesday is lowest (about 136), a gap of roughly 70 children per day.
+- **The pattern holds after normalising.** Discharge effectiveness (discharges ÷ children in HHS care) shows the same ranking (0.028 on Sunday and Thursday, 0.019 on Tuesday). The pattern is therefore not only a side effect of HHS care levels falling over the three years.
+- **Transfers show almost no weekday pattern.** Average daily transfers range only from 124 to 133, and average transfer efficiency from 0.66 to 0.73 (highest on Thursday).
+- **Daily values vary widely.** Within every weekday, discharges range from near 0 to over 300, and the standard deviation is about 70% of the mean. The weekday pattern is a tendency in the averages, not a rule for individual days. A rough check (std ÷ √days gives about 8 to 13 for each average) suggests the Sunday vs Tuesday gap is larger than random noise. It is not a formal test.
+
+### Caution
+Sunday and Thursday, the two highest days, sit next to the missing Friday and Saturday. The pattern may reflect a real working rhythm or how counts are reported, and the data cannot tell which. No cause is claimed.
+
+### Limitations
+Daily totals only (no case-level data), Friday and Saturday absent, and the weekday averages ignore the long-term trend in HHS care.
+
+### Pending
+Month-by-month trends (monthly average discharges, efficiency and HHS care level) are not yet done and will be added next.
+
+**Files:** `notebooks/03_patterns.ipynb`, `report/weekday_summary.csv`, `report/figures/weekday_pattern.png`  
+
+
+## Slow-moving periods in HHS care
+- Definition: no 20-reporting-day window in which the care level moved by
+  more than 10% (range / mean); runs of at least 20 rows, overlapping runs
+  merged. Thresholds are analytical choices. Because the rule applies per
+  window, slow drift can accumulate within a period (spreads of 8.9%-23.4%).
+- Eight periods were found, covering about 75% of reporting days, so
+  slow-moving is the usual state of the data; the notable events are the
+  rapid changes (the 2023 rise and the 2025 fall).
+- Longest before 2025: 14 Jul 2024-2 Jan 2025 (118 reporting days, 172
+  calendar days), level about 6,120 (5,664-6,707).
+- Longest overall: 2 Mar-21 Dec 2025 (about 197 reporting days in two
+  adjoining periods), level about 2,200-2,300 (1,972-2,528). Discharges
+  averaged 11-13/day and apprehensions 7-8/day, so this is a low-volume
+  plateau, not evidence of a blockage.
+- In all periods before 2025 discharges exceeded apprehensions while the
+  level stayed roughly flat (for example 337 vs 116 per day in Sep-Nov 2023),
+  consistent with the reconciliation gap. A slow-moving level means flows
+  balanced, not necessarily that the system was stuck.
+- Figure: figures/stagnation_periods.png; table: stagnation_periods.csv   
+
+## Sudden drops in discharges
+- Episode = 7-reporting-day average of discharges at least 30% below the
+  previous 7-reporting-day average (30% and 7 days are analytical choices).
+  This measures discharge volume, not a placement success rate.
+- Main event: a staircase fall from late Jan to Mar 2025 (28-29 Jan -31%,
+  11-12 Feb -37%, 17 Feb-2 Mar -74%, 16-31 Mar -76%). The 7-day average fell
+  from about 117 to 3.7 children per reporting day.
+- Only one flagged day between Jan 2023 and Jan 2025 (9 Apr 2024, -32%).
+- Eight single-day flags after Mar 2025 occurred at 7-day averages of 5-16
+  children, where a 30% change is 2-5 children; treated as noise.
+- No episode begins right after the longest data gaps. Apprehensions had
+  begun falling before the drop; the cause cannot be determined from the data.
+- Figure: figures/sudden_drops.png; table: discharge_drop_episodes.csv  
+
+
+
+## Dashboard (in progress)
+- Built with Streamlit and Plotly (app.py); reads data/metrics_data.csv.
+- Date range filter in the sidebar; summary cards (reporting days, average
+  discharged and apprehended per day, HHS care on the last selected day).
+- Charts: children in HHS care over time; arrivals vs discharges
+  (7-reporting-day averages).
+- The page states that the data covers Sunday to Thursday reporting days
+  only.
