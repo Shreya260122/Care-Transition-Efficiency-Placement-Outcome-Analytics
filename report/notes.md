@@ -148,4 +148,27 @@ Month-by-month trends (monthly average discharges, efficiency and HHS care level
 - Charts: children in HHS care over time; arrivals vs discharges
   (7-reporting-day averages).
 - The page states that the data covers Sunday to Thursday reporting days
-  only.  
+  only.   
+
+
+  ## Dashboard
+- Built with Streamlit and Plotly (app.py); reads data/metrics_data.csv and
+  report/backlog_periods.csv.
+- Sidebar: date range, toggle to shade HHS build-up periods, choice of
+  efficiency metric, toggle for 7-reporting-day averages.
+- Panels: summary cards; care pipeline snapshot (average daily apprehended,
+  in CBP, transferred, in HHS, discharged); HHS care bottleneck view with
+  build-up periods; arrivals vs discharges; efficiency panel.
+- Captions state the main caveats: Sunday-Thursday data only, flows do not
+  fully reconcile with custody counts, transfer efficiency can exceed 1.
+- Threshold alerts are added on Day 8.  
+
+
+- Threshold alerts (sidebar sliders): HHS care growth (default 5% above 7
+  reporting days earlier), throughput below 1.0 (7 reporting days), and
+  discharge drop (default 30% fall vs previous 7 reporting days). Alerts show
+  the status on the last selected day plus a count of flagged reporting days.
+  Thresholds are analytical choices and alerts do not explain causes.
+- Testing: with default thresholds on the full range the discharge-drop count
+  matches the Day 5 episodes (about 35 reporting days).  
+  
