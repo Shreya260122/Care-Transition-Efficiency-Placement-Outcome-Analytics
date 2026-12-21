@@ -1,5 +1,6 @@
 import os
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 import plotly.express as px
@@ -16,7 +17,13 @@ def load_data():
     d["discharged_7"] = d["discharged"].rolling(7).mean()
     d["transfer_eff_7"] = d["transfer_efficiency"].rolling(7).mean()
     d["discharge_eff_7"] = d["discharge_effectiveness"].rolling(7).mean()
-    return d
+    # alert measures
+    d["throughput_7"] = (
+        d["discharged"].rolling(7).sum() / d["apprehended"].rolling(7).sum()
+    )
+    d["hhs_chg_7"] = d["in_hhs"].pct_change(7) * 100
+    d["dis_7_chg"] = d["discharged_7"].pct_change(7) * 100
+    return d.replace([np.inf, -np.inf], np.nan)
 
 
 @st.cache_data
@@ -62,12 +69,78 @@ eff_choice = st.sidebar.radio(
 )
 smooth = st.sidebar.checkbox("Use 7-reporting-day average", value=True)
 
+st.sidebar.header("Alert thresholds")
+thr_growth = st.sidebar.slider(
+    "HHS care growth (% above 7 reporting days earlier)", 1, 20, 5
+)
+thr_tp = st.sidebar.slider(
+    "Throughput below (7 reporting days)", 0.2, 2.0, 1.0, 0.1
+)
+thr_drop = st.sidebar.slider(
+    "Discharge drop (% fall vs previous 7 reporting days)", 10, 60, 30
+)
+
 # ---------------- Summary cards ----------------
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Reporting days", f"{len(f):,}")
 c2.metric("Avg discharged per day", f"{f['discharged'].mean():,.0f}")
 c3.metric("Avg apprehended per day", f"{f['apprehended'].mean():,.0f}")
 c4.metric("Children in HHS care (last day)", f"{f['in_hhs'].iloc[-1]:,.0f}")
+
+# ---------------- Alerts ----------------
+st.subheader("Alerts")
+last = f.iloc[-1]
+st.caption(f"Status on the last selected day: {last['date'].date()}")
+
+a1, a2, a3 = st.columns(3)
+
+with a1:
+    v = last["hhs_chg_7"]
+    if pd.isna(v):
+        st.info("HHS care growth: not enough history yet.")
+    elif v >= thr_growth:
+        st.error(f"HHS care is {v:.1f}% higher than 7 reporting days earlier.")
+    else:
+        st.success(f"HHS care change over 7 reporting days: {v:.1f}%.")
+
+with a2:
+    v = last["throughput_7"]
+    if pd.isna(v):
+        st.info("Throughput: not available for this day.")
+    elif v < thr_tp:
+        st.error(f"Throughput is {v:.2f}, below {thr_tp:.1f}: fewer discharged than arrived.")
+    else:
+        st.success(f"Throughput (7 reporting days): {v:.2f}.")
+
+with a3:
+    v = last["dis_7_chg"]
+    if pd.isna(v):
+        st.info("Discharge trend: not enough history yet.")
+    elif v <= -thr_drop:
+        st.error(f"Discharges fell {abs(v):.1f}% against the previous 7 reporting days.")
+    else:
+        st.success(f"Discharge change vs previous 7 reporting days: {v:.1f}%.")
+
+counts = pd.DataFrame(
+    {
+        "Alert": ["HHS care growth", "Throughput below threshold", "Discharge drop"],
+        "Reporting days flagged": [
+            int((f["hhs_chg_7"] >= thr_growth).sum()),
+            int((f["throughput_7"] < thr_tp).sum()),
+            int((f["dis_7_chg"] <= -thr_drop).sum()),
+        ],
+    }
+)
+counts["Share of selected days"] = (
+    counts["Reporting days flagged"] / len(f) * 100
+).round(1).astype(str) + "%"
+st.dataframe(counts, hide_index=True)
+st.caption(
+    "Thresholds are adjustable analytical choices. Alerts describe what the "
+    "data shows; they do not explain why. Throughput above 1 is not evidence "
+    "that a backlog is clearing, because the recorded flows do not fully "
+    "reconcile with the custody counts."
+)
 
 # ---------------- Pipeline snapshot ----------------
 st.subheader("Care pipeline snapshot (averages per reporting day)")
@@ -150,4 +223,4 @@ fig3 = px.line(
     labels={"date": "Date", ycol: eff_choice},
 )
 st.plotly_chart(fig3)
-st.caption(note) 
+st.caption(note)  
