@@ -1,0 +1,11 @@
+period,weekday,days,avg_discharged,avg_discharge_eff
+Before Mar 2025,Sunday,92,287.826,0.039
+Before Mar 2025,Monday,106,211.283,0.028
+Before Mar 2025,Tuesday,108,183.019,0.024
+Before Mar 2025,Wednesday,108,220.926,0.029
+Before Mar 2025,Thursday,107,277.028,0.036
+Mar 2025 onwards,Sunday,38,8.368,0.004
+Mar 2025 onwards,Monday,39,11.538,0.005
+Mar 2025 onwards,Tuesday,41,12.561,0.006
+Mar 2025 onwards,Wednesday,39,13.949,0.006
+Mar 2025 onwards,Thursday,40,14.85,0.007
