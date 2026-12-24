@@ -8,6 +8,37 @@ import plotly.graph_objects as go
 
 st.set_page_config(page_title="Care Transition Efficiency", layout="wide")
 
+# ---------------- Colours and styling ----------------
+PALETTE = ["#2BB3D6", "#FFA94D", "#4CD697", "#FF6B5E", "#B79CED"]
+
+st.markdown(
+    """
+    <style>
+    h1 {color: #3CC8EB;}
+    h2, h3 {color: #7FD8F0;}
+    div[data-testid="stMetric"] {
+        background: #161C24;
+        border-left: 6px solid #2BB3D6;
+        padding: 12px 16px;
+        border-radius: 8px;
+    }
+    button[data-baseweb="tab"] {font-weight: 600;}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# Draw every chart with our own colours, not Streamlit's default chart theme
+_plotly_chart = st.plotly_chart
+
+
+def _chart(fig, *args, **kwargs):
+    kwargs.setdefault("theme", None)
+    return _plotly_chart(fig, *args, **kwargs)
+
+
+st.plotly_chart = _chart
+
 
 # ---------------- Helpers ----------------
 def note(what, read):
@@ -16,11 +47,17 @@ def note(what, read):
 
 def style(fig, height=380):
     fig.update_layout(
+        template="plotly_dark",
         height=height,
         margin=dict(l=10, r=10, t=50, b=10),
         hovermode="x unified",
         legend=dict(orientation="h", y=-0.2, title=None),
+        colorway=PALETTE,
+        paper_bgcolor="#0B0F14",
+        plot_bgcolor="#0B0F14",
     )
+    fig.update_xaxes(gridcolor="#26303B")
+    fig.update_yaxes(gridcolor="#26303B")
     return fig
 
 
@@ -251,11 +288,31 @@ with tab_over:
     flows = [f["apprehended"].mean(), f["transferred"].mean(), f["discharged"].mean()]
     sankey = go.Figure(
         go.Sankey(
-            node=dict(label=labels, pad=25, thickness=20),
-            link=dict(source=[0, 1, 2], target=[1, 2, 3], value=flows),
+            node=dict(
+                label=labels,
+                pad=25,
+                thickness=20,
+                color=["#FFA94D", "#2BB3D6", "#2BB3D6", "#4CD697"],
+            ),
+            link=dict(
+                source=[0, 1, 2],
+                target=[1, 2, 3],
+                value=flows,
+                color=[
+                    "rgba(255,169,77,0.45)",
+                    "rgba(43,179,214,0.45)",
+                    "rgba(76,214,151,0.45)",
+                ],
+            ),
         )
     )
-    sankey.update_layout(height=320, margin=dict(l=10, r=10, t=10, b=10))
+    sankey.update_layout(
+        template="plotly_dark",
+        height=320,
+        margin=dict(l=10, r=10, t=10, b=10),
+        paper_bgcolor="#0B0F14",
+        font=dict(color="#E8EEF2"),
+    )
     st.plotly_chart(sankey)
     note(
         f"Recorded average daily movements: {flows[0]:,.0f} apprehended, "
@@ -281,7 +338,7 @@ with tab_bott:
             x1 = min(r["end"], f["date"].max())
             if x0 < x1:
                 fig.add_vrect(
-                    x0=x0, x1=x1, fillcolor="orange", opacity=0.25, line_width=0
+                    x0=x0, x1=x1, fillcolor="#FFA94D", opacity=0.3, line_width=0
                 )
     st.plotly_chart(style(fig))
     pk = f.loc[f["in_hhs"].idxmax()]
@@ -360,7 +417,7 @@ with tab_eff:
         labels={"date": "Date", ycol: eff_choice},
     )
     if eff_choice == "Transfer efficiency":
-        fig3.add_hline(y=1, line_dash="dash", line_color="red")
+        fig3.add_hline(y=1, line_dash="dash", line_color="#FF6B5E")
     st.plotly_chart(style(fig3))
     note(what, read)
 
@@ -401,19 +458,30 @@ with tab_month:
         )
 
     with m2:
+        mt["direction"] = np.select(
+            [mt["backlog_rate"] > 0, mt["backlog_rate"] < 0],
+            ["Care grew", "Care shrank"],
+            default="No change or not available",
+        )
         t3 = px.bar(
             mt,
             x="Month",
             y="backlog_rate",
+            color="direction",
+            color_discrete_map={
+                "Care grew": "#FF6B5E",
+                "Care shrank": "#4CD697",
+                "No change or not available": "#7A8791",
+            },
             title="Backlog accumulation rate, by month",
             labels={"backlog_rate": "Change in HHS care per reporting day"},
         )
         st.plotly_chart(style(t3))
         note(
             "How much HHS care grew or shrank per reporting day in each month.",
-            "Bars above zero: care grew. Bars below zero: care shrank. It uses "
-            "the first and last day of each month, so partial months and "
-            "unusual end days can distort it.",
+            "Red bars: care grew. Green bars: care shrank. It uses the first "
+            "and last day of each month, so partial months and unusual end "
+            "days can distort it.",
         )
 
     with m3:
@@ -444,4 +512,4 @@ st.caption(
     "Data: daily UAC program totals as provided for this project. Figures are "
     "per reporting day (Sunday to Thursday). This dashboard describes patterns "
     "in the data and does not explain their causes."
-)
+) 
