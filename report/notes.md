@@ -171,4 +171,104 @@ Month-by-month trends (monthly average discharges, efficiency and HHS care level
   Thresholds are analytical choices and alerts do not explain causes.
 - Testing: with default thresholds on the full range the discharge-drop count
   matches the Day 5 episodes (about 35 reporting days).  
+
+
+  # Notes: KPI definitions, data quality, assumptions and weekday pattern by period
+
+## 1. Data-use decision
+- The dataset is used as provided, following mentor guidance. Recorded flows
+  (apprehended, transferred, discharged) do not fully reconcile with the
+  changes in custody counts (see the Day 3 reconciliation checks). This is
+  kept as a stated limitation and is not investigated further.
+- Because of this, in_hhs (measured directly) is the main measure of HHS
+  load, and throughput above 1 is not read as evidence of backlog clearing.
+
+## 2. KPI definitions
+| KPI | Formula | Plain meaning |
+|---|---|---|
+| Transfer Efficiency Ratio | transferred ÷ children in CBP custody | Share of children in custody transferred out in a day. Can exceed 1 because custody is a point-in-time count. |
+| Discharge Effectiveness Index | discharged ÷ children in HHS care | Share of children in HHS care discharged in a day. |
+| Pipeline Throughput | discharged ÷ apprehended, over 7 reporting days | Children leaving per child entering. Unreliable when arrivals are very low. |
+| Backlog Accumulation Rate | (HHS care on last day of month - first day) ÷ (reporting days - 1) | Children added to (+) or removed from (-) HHS care per reporting day. Sensitive to the first and last day. |
+| Outcome Stability Score | std ÷ mean of daily discharges in a month | Consistency of discharges; lower is steadier. Inflated by within-month trends and by small counts. |
+
+## 3. Monthly KPI results (monthly_kpis.csv)
+- Backlog rate was positive in 20 of 36 months and negative in 16. Largest
+  growth: Aug 2023 (+107/day), Jul 2023 (+95), Nov 2023 (+68), Sep 2023 (+55),
+  Feb 2024 (+37), Dec 2023 (+36). Largest declines: Jan 2024 (-129), Jan 2025
+  (-118), Oct 2023 (-73), May 2023 (-69), Mar 2024 (-67), Feb 2025 (-61).
+  Jan 2023 (+177) covers only 8 reporting days.
+- The growth months agree with the build-up periods found independently on
+  Day 3 (Jul-Aug 2023, Nov-Dec 2023, Nov-Dec 2024), which supports both
+  results.
+- Stability score was 0.16-0.29 from Jan 2023 to Jan 2025, rose to 0.74 (Feb
+  2025) and 0.88 (Mar 2025) when discharges fell within those months, and was
+  0.32-0.55 from Apr 2025. Later values are not directly comparable because
+  daily counts are much smaller.
+- Share of reporting days with arrivals above discharges was 0-10% in every
+  month of 2023, rose to 30-50% in several months of 2024, and ranged 0-50%
+  in 2025. The gap between discharges and arrivals narrowed during 2024. No
+  cause is claimed.
+
+## 4. Day-of-week pattern (Sunday to Thursday only)
+- Friday (2 rows) excluded; Saturday absent, so a weekend comparison is not
+  possible. Results are given for two periods because volumes differ greatly
+  (split at 1 March 2025, chosen from the monthly chart).
+
+| Weekday | Before Mar 2025: avg discharged | Discharge effectiveness | From Mar 2025: avg discharged | Discharge effectiveness |
+|---|---|---|---|---|
+| Sunday | 288 | 0.039 | 8.4 | 0.004 |
+| Monday | 211 | 0.028 | 11.5 | 0.005 |
+| Tuesday | 183 | 0.024 | 12.6 | 0.006 |
+| Wednesday | 221 | 0.029 | 13.9 | 0.006 |
+| Thursday | 277 | 0.036 | 14.9 | 0.007 |
+
+- Before Mar 2025 (about 520 reporting days): discharges were highest on
+  Sunday and Thursday and lowest on Tuesday; Sunday was about 57% higher than
+  Tuesday. Discharge effectiveness shows the same ranking.
+- From Mar 2025 (about 200 reporting days): discharges averaged 8-15 per day,
+  lowest on Sunday and highest on Thursday. With such small counts the
+  weekday differences (about 6 children) are not reliable, and the earlier
+  ranking does not continue.
+- Whole-file weekday averages (Day 4) mostly reflect the earlier period and
+  are not used as the main result.
+- Transfers show almost no weekday pattern in the whole-file analysis
+  (124-133 per day).
+- Daily discharges vary widely within each weekday, so this is a tendency in
+  the averages, not a rule for individual days. Causes cannot be determined
+  from the data.
+- Files: weekday_by_period.csv, figures/weekday_by_period.png
+
+## 5. Data quality summary
+| Check | Result |
+|---|---|
+| Raw rows | 1,170 (450 fully blank rows removed, 720 kept) |
+| Date range | 12 Jan 2023 to 21 Dec 2025 (355 calendar days missing) |
+| Weekday coverage | Sunday-Thursday; Saturday absent; Friday 2 rows (13 Sep 2024, 11 Apr 2025), excluded from the weekday comparison |
+| Gaps of 5+ days | 6 (longest 10 days, at the start of the file) |
+| Duplicates, negatives, missing values after cleaning | None |
+| Text-to-number fix | "Children in HHS Care" column |
+| Zero apprehensions | 2 days (15 Jul, 10 Aug 2025); throughput left blank, not set to 0 |
+| Zero-flow days | 3 with zero transfers (17 Mar, 9 Jul, 16 Jul 2025), 1 with zero discharges (30 Nov 2025); kept as valid |
+| Flows vs custody counts | Do not fully reconcile; data used as provided |
+
+## 6. Assumptions and analytical choices
+| Item | Choice |
+|---|---|
+| Rolling windows | 7 reporting days (not calendar days) |
+| HHS build-up period | 15+ reporting days where care exceeded its level 7 reporting days earlier; major = rise of 20% or more |
+| Sudden drop | 7-day average discharges at least 30% below the previous 7 days; episodes of 2+ rows shown |
+| Slow-moving period | No 20-day window with a range over 10% of the mean; runs of 20+ rows, overlaps merged |
+| Period split | 1 March 2025, chosen from the monthly chart |
+| Weekday comparison | Sunday-Thursday only; Friday excluded; Saturday absent |
+| Main measure of HHS load | in_hhs |
+| Dashboard alert defaults | HHS growth 5%, throughput 1.0, discharge drop 30% (adjustable) |
+| Monthly figures | Averages per reporting day, not monthly totals |
+
+## 7. Progress
+- Done: KPI definitions with monthly values, weekday pattern by period,
+  data-quality and assumptions tables.
+- Next: dashboard additions (monthly trends panel, pipeline flow diagram,
+  About panel), recommendations, research paper, executive summary, README,
+  deployment.  
   
