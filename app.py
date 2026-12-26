@@ -70,11 +70,17 @@ def load_data():
     d["discharged_7"] = d["discharged"].rolling(7).mean()
     d["transfer_eff_7"] = d["transfer_efficiency"].rolling(7).mean()
     d["discharge_eff_7"] = d["discharge_effectiveness"].rolling(7).mean()
-    # alert measures
+    # throughput over 7 and 30 reporting days
     d["throughput_7"] = (
         d["discharged"].rolling(7).sum() / d["apprehended"].rolling(7).sum()
     )
+    d["throughput_30"] = (
+        d["discharged"].rolling(30).sum() / d["apprehended"].rolling(30).sum()
+    )
+    # early-warning tiers: change in HHS care over 7, 15 and 30 reporting days
     d["hhs_chg_7"] = d["in_hhs"].pct_change(7) * 100
+    d["hhs_chg_15"] = d["in_hhs"].pct_change(15) * 100
+    d["hhs_chg_30"] = d["in_hhs"].pct_change(30) * 100
     d["dis_7_chg"] = d["discharged_7"].pct_change(7) * 100
     return d.replace([np.inf, -np.inf], np.nan)
 
@@ -147,9 +153,10 @@ per *reporting day*, and 7-day averages cover 7 reporting days.
 |---|---|---|
 | Transfer efficiency | transferred ÷ children in CBP custody | Share of children in custody transferred out in a day (can exceed 1) |
 | Discharge effectiveness | discharged ÷ children in HHS care | Share of children in HHS care discharged in a day |
-| Throughput | discharged ÷ apprehended (7 reporting days) | Children leaving per child arriving |
+| Throughput | discharged ÷ apprehended (7 or 30 reporting days) | Children leaving per child arriving |
 | Backlog rate | change in HHS care ÷ reporting days (per month) | Children added (+) or removed (-) per day |
 | Stability score | std ÷ mean of daily discharges (per month) | Consistency of discharges; lower is steadier |
+| Early-warning tiers | % change in HHS care over 7, 15 and 30 reporting days | Tier 1 watch, Tier 2 confirm, Tier 3 slow growth |
 
 **Caveats.** The recorded flows do not fully reconcile with the changes in
 custody counts, so the data is used as provided and the number of children in
@@ -187,12 +194,16 @@ eff_choice = st.sidebar.radio(
 smooth = st.sidebar.checkbox("Use 7-reporting-day average", value=True)
 
 st.sidebar.header("Alert thresholds")
-thr_growth = st.sidebar.slider(
-    "HHS care growth (% above 7 reporting days earlier)", 1, 20, 5
+thr_t1 = st.sidebar.slider(
+    "Tier 1 watch: care % above 7 reporting days earlier", 1, 20, 5
 )
-thr_tp = st.sidebar.slider(
-    "Throughput below (7 reporting days)", 0.2, 2.0, 1.0, 0.1
+thr_t2 = st.sidebar.slider(
+    "Tier 2 confirm: care % above 15 reporting days earlier", 1, 30, 10
 )
+thr_t3 = st.sidebar.slider(
+    "Tier 3 slow growth: care % above 30 reporting days earlier", 1, 40, 10
+)
+thr_tp = st.sidebar.slider("Throughput below", 0.2, 2.0, 1.0, 0.1)
 thr_drop = st.sidebar.slider(
     "Discharge drop (% fall vs previous 7 reporting days)", 10, 60, 30
 )
@@ -206,8 +217,9 @@ st.sidebar.download_button(
 )
 
 # ---------------- Tabs ----------------
-tab_over, tab_bott, tab_eff, tab_month = st.tabs(
-    ["Overview", "Bottlenecks", "Efficiency", "Monthly trends"]
+tab_over, tab_bott, tab_eff, tab_month, tab_rec = st.tabs(
+    ["Overview", "Bottlenecks", "Efficiency", "Monthly trends",
+     "Insights & recommendations"]
 )
 
 # ===== Overview =====
@@ -222,45 +234,62 @@ with tab_over:
     last = f.iloc[-1]
     st.caption(f"Status on the last selected day: {last['date'].date()}")
 
-    a1, a2, a3 = st.columns(3)
-
-    with a1:
-        v = last["hhs_chg_7"]
+    def growth_alert(col, thr, label, days):
+        v = last[col]
         if pd.isna(v):
-            st.info("HHS care growth: not enough history yet.")
-        elif v >= thr_growth:
-            st.error(f"HHS care is {v:.1f}% higher than 7 reporting days earlier.")
+            st.info(f"{label}: not enough history yet.")
+        elif v >= thr:
+            st.error(f"{label}: care is {v:.1f}% higher than {days} reporting days earlier.")
         else:
-            st.success(f"HHS care change over 7 reporting days: {v:.1f}%.")
+            st.success(f"{label}: care change over {days} reporting days is {v:.1f}%.")
 
-    with a2:
-        v = last["throughput_7"]
+    def throughput_alert(col, label):
+        v = last[col]
         if pd.isna(v):
-            st.info("Throughput: not available for this day.")
+            st.info(f"{label}: not available for this day.")
         elif v < thr_tp:
-            st.error(
-                f"Throughput is {v:.2f}, below {thr_tp:.1f}: fewer discharged than arrived."
-            )
+            st.error(f"{label} is {v:.2f}, below {thr_tp:.1f}: fewer discharged than arrived.")
         else:
-            st.success(f"Throughput (7 reporting days): {v:.2f}.")
+            st.success(f"{label}: {v:.2f}.")
 
+    a1, a2, a3 = st.columns(3)
+    with a1:
+        growth_alert("hhs_chg_7", thr_t1, "Tier 1 (watch)", 7)
+    with a2:
+        growth_alert("hhs_chg_15", thr_t2, "Tier 2 (confirm)", 15)
     with a3:
+        growth_alert("hhs_chg_30", thr_t3, "Tier 3 (slow growth)", 30)
+
+    b1, b2, b3 = st.columns(3)
+    with b1:
+        throughput_alert("throughput_7", "Throughput (7 reporting days)")
+    with b2:
+        throughput_alert("throughput_30", "Throughput (30 reporting days)")
+    with b3:
         v = last["dis_7_chg"]
         if pd.isna(v):
             st.info("Discharge trend: not enough history yet.")
         elif v <= -thr_drop:
-            st.error(
-                f"Discharges fell {abs(v):.1f}% against the previous 7 reporting days."
-            )
+            st.error(f"Discharges fell {abs(v):.1f}% against the previous 7 reporting days.")
         else:
             st.success(f"Discharge change vs previous 7 reporting days: {v:.1f}%.")
 
     counts = pd.DataFrame(
         {
-            "Alert": ["HHS care growth", "Throughput below threshold", "Discharge drop"],
+            "Alert": [
+                "Tier 1 watch (7 days)",
+                "Tier 2 confirm (15 days)",
+                "Tier 3 slow growth (30 days)",
+                "Throughput (7 days) below threshold",
+                "Throughput (30 days) below threshold",
+                "Discharge drop",
+            ],
             "Reporting days flagged": [
-                int((f["hhs_chg_7"] >= thr_growth).sum()),
+                int((f["hhs_chg_7"] >= thr_t1).sum()),
+                int((f["hhs_chg_15"] >= thr_t2).sum()),
+                int((f["hhs_chg_30"] >= thr_t3).sum()),
                 int((f["throughput_7"] < thr_tp).sum()),
+                int((f["throughput_30"] < thr_tp).sum()),
                 int((f["dis_7_chg"] <= -thr_drop).sum()),
             ],
         }
@@ -271,11 +300,13 @@ with tab_over:
     st.dataframe(counts, hide_index=True)
     note(
         "Whether the last selected day crosses each threshold, and how many "
-        "reporting days in the range did.",
+        "reporting days in the range did. Tier 1 is an early watch signal, "
+        "Tier 2 confirms sustained growth, Tier 3 catches slow growth.",
         "Red = threshold crossed, green = not crossed. Move the sliders in the "
-        "sidebar to change the thresholds. Alerts describe the data; they do "
-        "not explain why. Throughput above 1 is not evidence that a backlog "
-        "is clearing.",
+        "sidebar to change the thresholds. With the full date range and default "
+        "thresholds the tiers flag 97, 81 and 103 reporting days. Alerts "
+        "describe the data; they do not explain why. Throughput above 1 is "
+        "not evidence that a backlog is clearing.",
     )
 
     st.subheader("Care pipeline flow (average per reporting day)")
@@ -382,6 +413,28 @@ with tab_bott:
         "When the discharge line is above the arrivals line, more children "
         "left than arrived. HHS care does not always follow this, so use the "
         "chart above for the actual load.",
+    )
+
+    st.subheader("Throughput: 7 vs 30 reporting days")
+    fig4 = px.line(
+        f,
+        x="date",
+        y=["throughput_7", "throughput_30"],
+        title="Throughput (discharged ÷ apprehended)",
+        labels={"date": "Date", "value": "Discharges per arrival"},
+    )
+    fig4.for_each_trace(
+        lambda t: t.update(
+            name="7 reporting days" if t.name == "throughput_7" else "30 reporting days"
+        )
+    )
+    fig4.add_hline(y=1, line_dash="dash", line_color="#FF6B5E")
+    st.plotly_chart(style(fig4))
+    note(
+        "Children leaving per child arriving, over 7 and 30 reporting days.",
+        "The 7-day line spikes when arrivals are very low; the 30-day line is "
+        "steadier but reacts more slowly. Above 1 means more discharged than "
+        "arrived, which is not evidence that a backlog is clearing.",
     )
 
 # ===== Efficiency =====
@@ -507,9 +560,96 @@ with tab_month:
         "reporting days and are less reliable."
     )
 
+# ===== Insights & recommendations =====
+with tab_rec:
+    st.subheader("Insights")
+    st.caption(
+        "Based on the full period (Jan 2023 to Dec 2025). This tab does not "
+        "change with the date range."
+    )
+    st.markdown(
+        """
+| # | Insight | Evidence | Confidence |
+|---|---|---|---|
+| 1 | HHS care grew in large, identifiable build-ups, mostly in 2023 | Jul to Aug 2023: +4,013 children (+65.5%) over 40 reporting days. Nov to Dec 2023: +2,089 (+22.5%) over 32 days. Peak about 11,400 in Dec 2023 | High |
+| 2 | Each major build-up was followed by a fall | Care fell to about 8,000 within weeks of the Dec 2023 peak, and to about 2,200 by Mar 2025 | High |
+| 3 | Discharges and arrivals moved closer during 2024 | Discharges fell from about 295 a day (Jan 2024) to about 166 (Dec 2024); arrivals stayed at 95 to 158. Days with arrivals above discharges rose from 0 to 10% (2023) to 30 to 50% in several months of 2024 | Medium: the pattern is clear, the reason is unknown |
+| 4 | Arrivals and discharges both fell sharply in early 2025 | Arrivals: about 158 a day (Dec 2024), 60 (Jan), 16 (Feb), then 3 to 12. Discharges: 151 (Jan), 61 (Feb), 14 (Mar), then 8 to 19. Care settled at 2,000 to 2,500 | High for the pattern, none for the cause |
+| 5 | Discharges differed by weekday before March 2025 | Sunday 288 and Thursday 277 against Tuesday 183 per day; same ranking in discharge effectiveness (0.039 and 0.036 vs 0.024) | Medium: daily values overlap heavily |
+| 6 | Short-window throughput is unreliable when arrivals are low | 7-day throughput exceeded 5 on 36 reporting days (maximum 13.8); the 30-day version on 1 day (maximum 5.1) | High |
+| 7 | Discharge consistency was steady until early 2025 | Stability score 0.16 to 0.29 until Jan 2025, then 0.74 to 0.88 in Feb to Mar 2025 | Medium: later values rest on small counts |
+"""
+    )
+
+    st.subheader("Recommendations")
+    st.caption(
+        "Limited to monitoring, investigation, reporting and data improvements. "
+        "The data describes what happened, not why, so none assumes a cause."
+    )
+
+    with st.expander("R1. Monitor HHS care with a three-tier early warning"):
+        st.markdown(
+            """
+- **Tiers:** Tier 1 watch (care at least 5% above its level 7 reporting days
+  earlier), Tier 2 confirm (10% over 15 days), Tier 3 slow growth (10% over 30 days).
+- **Evidence:** Tier 1 would have fired on day 2 of both major 2023 build-ups,
+  with about 98% and 91% of the eventual rise still ahead. Over 720 reporting
+  days it fired on 97 (68% inside identified build-ups, 32% outside), Tier 2 on
+  81 (79% inside) and Tier 3 on 103 (76% inside). Tier 2 is the most selective
+  but slower; Tier 3 caught two small 2025 periods the others largely missed
+  but fires late.
+- **Limits:** retrospective check on the data used to define the build-ups, not
+  an independent test. Thresholds are analytical choices. Alerts show that care
+  is growing, not why.
+"""
+        )
+
+    with st.expander("R2. Review whether discharge processing varies across the week, starting with Tuesday"):
+        st.markdown(
+            """
+- **Evidence:** before March 2025, average daily discharges were 183 on Tuesday
+  against 288 on Sunday and 277 on Thursday. From March 2025 daily counts (8 to
+  15) are too small to show a reliable pattern.
+- **Action:** compare discharges by weekday each quarter.
+- **Limits:** a tendency in the averages; the data cannot say why.
+"""
+        )
+
+    with st.expander("R3. Report throughput over 30 reporting days, beside the 7-day value and absolute counts"):
+        st.markdown(
+            """
+- **Evidence:** 7-day throughput exceeded 5 on 36 reporting days (maximum 13.8);
+  the 30-day version on 1 day (maximum 5.1), with a standard deviation of 0.87
+  against 1.59 and almost the same median (1.65 vs 1.68).
+- **Limits:** a 30-day window reacts more slowly. Throughput above 1 is not
+  evidence of backlog clearing.
+"""
+        )
+
+    with st.expander("R4. Use volume-aware indicators and review thresholds when volumes change sharply"):
+        st.markdown(
+            """
+- **Evidence:** discharge effectiveness fell from about 0.03 to about 0.005 from
+  March 2025 as daily discharges fell from about 150 to 8 to 19.
+- **Action:** show absolute counts beside ratios; re-set thresholds when the
+  care level moves by 50% or more.
+"""
+        )
+
+    with st.expander("R5. Close the data gaps so process speed can be measured directly"):
+        st.markdown(
+            """
+- **Evidence:** no Saturday data, 2 Friday rows, 6 gaps of 5 or more days, and
+  daily totals only, so length of stay and a weekday-versus-weekend comparison
+  cannot be measured.
+- **Action:** report every calendar day (or document why days are absent) and
+  add entry and exit dates per child. Needs the data owner's agreement.
+"""
+        )
+
 st.divider()
 st.caption(
     "Data: daily UAC program totals as provided for this project. Figures are "
     "per reporting day (Sunday to Thursday). This dashboard describes patterns "
     "in the data and does not explain their causes."
-) 
+)
