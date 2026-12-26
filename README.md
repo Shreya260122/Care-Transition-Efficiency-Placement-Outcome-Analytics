@@ -2,7 +2,7 @@
 
 An analysis of how efficiently unaccompanied children move through the US care pipeline (**CBP custody → HHS care → sponsor placement**), with an interactive Streamlit dashboard.
 
-**Live dashboard:** [add link after deployment]
+**Live dashboard:** https://care-transition-efficiency-placement-outcome-analytics-kqu8js5.streamlit.app/ 
 
 ![Dashboard overview](report/figures/dashboard_overview.png)
 *[Add a screenshot of the dashboard at report/figures/dashboard_overview.png]*
