@@ -9,7 +9,7 @@
 - 6 gaps of 5+ days (longest: 10 days at the start of the file).
 - Columns renamed; date converted to datetime; "Children in HHS Care"
   converted from text to numeric.
-- No negative values, no duplicate dates, dates in order.
+- No negative values, no duplicate dates, dates in order.             
 
 
 ## Day 3: Metrics, Reconciliation and HHS Build-up Periods
@@ -272,3 +272,110 @@ Month-by-month trends (monthly average discharges, efficiency and HHS care level
   About panel), recommendations, research paper, executive summary, README,
   deployment.  
   
+
+  # Notes: alert evaluation, insights, recommendations and dashboard update
+
+## 1. Early-warning alert evaluation (HHS care level)
+Build-up periods are those from backlog_periods.csv (9 periods, 255 reporting
+days in total). Each alert compares the care level with its value N reporting
+days earlier.
+
+| Tier | Rule | Alert days (of 720) | Inside build-up periods | Outside |
+|---|---|---|---|---|
+| 1 (watch) | at least 5% above 7 reporting days earlier | 97 | 66 (68%) | 31 (32%) |
+| 2 (confirm) | at least 10% above 15 reporting days earlier | 81 | 64 (79%) | 17 (21%) |
+| 3 (slow growth) | at least 10% above 30 reporting days earlier | 103 | 78 (76%) | 25 (24%) |
+
+First alert in each build-up period:
+
+| Period | Tier 1 | Tier 2 | Tier 3 |
+|---|---|---|---|
+| 4 Jul-31 Aug 2023 (major) | day 2 (98% of rise ahead) | 11 Jul | 24 Jul |
+| 5-27 Sep 2023 | day 6 (42% ahead) | 5 Sep | 5 Sep |
+| 6 Nov-21 Dec 2023 (major) | day 2 (91% ahead) | 28 Nov | 5 Dec |
+| 20 Aug-12 Sep 2024 | day 5 (36% ahead) | 11 Sep | 11 Sep |
+| 26 Nov-26 Dec 2024 | day 6 (58% ahead) | 12 Dec | 24 Dec |
+| 20 Mar-28 Apr 2025 | none | none | none |
+| 30 Apr-4 Jun 2025 | none | none | 27 May |
+| 27 Aug-3 Nov 2025 | day 17 (48% ahead) | none | 5 Oct |
+| 9 Nov-21 Dec 2025 | none | none | none |
+
+- Tier 1 outside-period alert days formed 7 short clusters (1-9 reporting
+  days, largest 7-day rise 5.6-18.8%), matching small, brief rises in care.
+  The earliest (31 Jan-7 Feb 2023) compares across the 10-day data gap at the
+  start of the file, so its 18.8% spans about 19 calendar days.
+- Tier 2 is the most selective but slower. Tier 3 catches slow growth in two
+  small 2025 periods but fires late (29 calendar days into Nov-Dec 2023 and
+  within 2 days of the end of both 2024 periods).
+- Limits: retrospective check on the data used to define the periods (a
+  similar 7-day comparison), not an independent test. None of the tiers
+  fires on more than about a third of the days inside the periods. Some
+  outside alert days may follow a period's end or reflect small rises; not
+  split further.
+- Files: alert_lead_time.csv, alert_false_alarms.csv
+
+## 2. Throughput window check
+| Window | Median | Days above 5 | Maximum | Std |
+|---|---|---|---|---|
+| 7 reporting days | 1.68 | 36 | 13.8 | 1.59 |
+| 30 reporting days | 1.65 | 1 | 5.1 | 0.87 |
+
+The longer window removes most low-arrival spikes without moving the typical
+value, but reacts more slowly. The windows cover slightly different days (the
+30-day series starts 23 rows later).
+
+## 3. Throughput spikes (explained)
+- 17 Jul 2025 (13.8): 11 apprehended and 152 discharged in the window;
+  apprehensions were 0-3 per day, so the spike reflects a very small
+  denominator.
+- 6-7 Feb 2023 (about 11.4): 150 apprehended and 1,724 discharged;
+  discharges were moderately above the overall median (median 231.5 in
+  Jan-Feb 2023 vs 181) and apprehensions were low relative to discharges
+  (11-34 per day) before rising to 93-124 on 8-9 Feb.
+
+## 4. Insights
+| # | Insight | Evidence | Confidence |
+|---|---|---|---|
+| 1 | HHS care grew in large build-ups, mostly in 2023 | Jul-Aug 2023 +4,013 (+65.5%) over 40 reporting days; Nov-Dec 2023 +2,089 (+22.5%) over 32; peak about 11,400 in Dec 2023 | High |
+| 2 | Each major build-up was followed by a fall | About 8,000 within weeks of the Dec 2023 peak; about 2,200 by Mar 2025 | High |
+| 3 | Discharges and arrivals moved closer during 2024 | Discharges about 295/day (Jan 2024) to about 166 (Dec 2024); arrivals 95-158; days with arrivals above discharges 0-10% (2023) to 30-50% in several 2024 months | Medium |
+| 4 | Arrivals and discharges fell sharply in early 2025 | Arrivals about 158/day (Dec 2024), 60, 16, then 3-12; discharges 151 (Jan), 61 (Feb), 14 (Mar), then 8-19; care settled at 2,000-2,500 | High for the pattern, none for the cause |
+| 5 | Discharges differed by weekday before Mar 2025 | Sunday 288, Thursday 277, Tuesday 183; effectiveness 0.039, 0.036 vs 0.024 | Medium |
+| 6 | Short-window throughput is unreliable at low arrivals | See section 2 | High |
+| 7 | Discharge consistency was steady until early 2025 | Stability score 0.16-0.29 to Jan 2025, then 0.74-0.88 in Feb-Mar 2025 | Medium |
+
+## 5. Recommendations
+Limited to monitoring, investigation, reporting and data improvements. The
+dataset describes what happened, not why, so none assumes a cause.
+- R1. Monitor HHS care with a three-tier early warning (section 1).
+- R2. Review whether discharge processing varies across the week, starting
+  with Tuesday (before Mar 2025: Tuesday 183 vs Sunday 288 and Thursday 277;
+  later daily counts of 8-15 are too small to show a reliable pattern).
+- R3. Report throughput over 30 reporting days beside the 7-day value and
+  absolute counts (section 2).
+- R4. Use volume-aware indicators; show absolute counts beside ratios and
+  review thresholds when the care level moves by 50% or more (discharge
+  effectiveness fell from about 0.03 to about 0.005 as daily discharges fell
+  from about 150 to 8-19).
+- R5. Close the data gaps (no Saturday, 2 Friday rows, 6 gaps of 5+ days,
+  daily totals only) so process speed and a weekday-versus-weekend comparison
+  can be measured.
+
+## 6. Dashboard update
+- Alerts: three HHS care tiers (7, 15 and 30 reporting days) with adjustable
+  thresholds; throughput alerts for 7 and 30 reporting days; discharge-drop
+  alert. The alert table on the full range and default thresholds gives Tier
+  1 = 97, Tier 2 = 81, Tier 3 = 103 flagged reporting days, matching the
+  notebook analysis.
+- New throughput chart (7 vs 30 reporting days) on the Bottlenecks tab.
+- New "Insights & recommendations" tab with the insights table and the five
+  recommendations (static; does not change with the date range).
+- The dashboard now has five tabs: Overview, Bottlenecks, Efficiency, Monthly
+  trends, Insights & recommendations.
+
+## 7. Status
+- Done: analysis, KPIs, alert evaluation, insights and recommendations,
+  dashboard with all brief modules.
+- Next: deploy the dashboard, research paper, executive summary, README (with
+  live link and screenshot), final checks (Restart & Run All on every
+  notebook, consistent numbers across paper, summary and dashboard).
