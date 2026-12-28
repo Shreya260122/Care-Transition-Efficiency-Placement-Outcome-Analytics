@@ -4,8 +4,9 @@ An analysis of how efficiently unaccompanied children move through the US care p
 
 **Live dashboard:** https://care-transition-efficiency-placement-outcome-analytics-kqu8js5.streamlit.app/ 
 
-![Dashboard overview](report/figures/dashboard_overview.png)
-*[Add a screenshot of the dashboard at report/figures/dashboard_overview.png]*
+![Dashboard overview] <img width="1915" height="988" alt="Screenshot 2026-12-26 194900" src="https://github.com/user-attachments/assets/7c4568c8-6138-452b-9770-191ec7eaf8ef" />
+
+
 
 ---
 
