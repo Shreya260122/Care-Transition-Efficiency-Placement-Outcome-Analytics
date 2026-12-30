@@ -16,4 +16,4 @@ jobs:
       - run: pip install selenium
       - run: python .github/keep_awake.py
         env:
-          APP_URL: " https://care-transition-efficiency-placement-outcome-analytics-kqu8js5.streamlit.app/"
+          APP_URL: " https://care-transition-efficiency-placement-outcome-analytics-kqu8js5.streamlit.app/" 
