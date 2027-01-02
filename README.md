@@ -173,7 +173,7 @@ The app opens at `http://localhost:8501`.
 | Deliverable | Link |
 |---|---|
 | Streamlit dashboard | https://care-transition-efficiency-placement-outcome-analytics-kqu8js5.streamlit.app/  |
-| Research paper | [add link, e.g. report/research_paper.pdf] |
+| Research paper | https://drive.google.com/file/d/1PQQjgshi1uhN3x_OgypoXvvqk0IRCkEA/view?usp=sharing  |
 | Executive summary | [add link, e.g. report/executive_summary.pdf] |
 
 ## Tech stack
